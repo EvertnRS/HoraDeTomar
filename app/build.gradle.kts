@@ -22,18 +22,27 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    val localProperties = Properties().apply {
+        val localPropertiesFile = rootProject.file("local.properties")
+        if (localPropertiesFile.exists()) {
+            localPropertiesFile.inputStream().use { load(it) }
+        }
+    }
+    val releaseStoreFilePath = localProperties.getProperty("STORE_FILE")
+        ?: System.getenv("STORE_FILE")
+    val hasReleaseKeystore = !releaseStoreFilePath.isNullOrBlank()
+
     signingConfigs {
-        create("release") {
-            val localProperties = Properties().apply {
-                val localPropertiesFile = rootProject.file("local.properties")
-                if (localPropertiesFile.exists()) {
-                    load(localPropertiesFile.inputStream())
-                }
+        if (hasReleaseKeystore) {
+            create("release") {
+                storeFile = file(releaseStoreFilePath!!)
+                storePassword = localProperties.getProperty("STORE_PASSWORD")
+                    ?: System.getenv("STORE_PASSWORD")
+                keyPassword = localProperties.getProperty("KEY_PASSWORD")
+                    ?: System.getenv("KEY_PASSWORD")
+                keyAlias = localProperties.getProperty("KEY_ALIAS")
+                    ?: System.getenv("KEY_ALIAS")
             }
-            //storeFile = file(localProperties.getProperty("STORE_FILE", ""))
-            //storePassword = localProperties.getProperty("STORE_PASSWORD", "")
-            //keyPassword = localProperties.getProperty("KEY_PASSWORD", "")
-            //keyAlias = localProperties.getProperty("KEY_ALIAS", "")
         }
     }
 
@@ -51,7 +60,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("release")
+            if (hasReleaseKeystore) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isDebuggable = true
             //TODO trocar pela url da rnds
             buildConfigField("String", "FHIR_URL_BASE", "\"http://localhost:8080/fhir/\"")
